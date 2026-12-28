@@ -295,6 +295,23 @@ object ReaderChapterSourceParser {
             recordParagraph()
             inputPosition += rawParagraph.length + 1
         }
+        // Permit an illustration anchored exactly at EOF; it remains a visual-only block.
+        while (nextGeneratedImage != null && nextGeneratedImage!!.chapterPosition == position) {
+            val image = nextGeneratedImage!!
+            result += ReaderChapterSourceBlock.Paragraph(
+                listOf(
+                    ReaderChapterInlineSource.GeneratedImage(
+                        id = image.id,
+                        source = image.source,
+                        widthPx = image.widthPx,
+                        heightPx = image.heightPx,
+                        chapterPosition = image.chapterPosition,
+                    ),
+                ),
+                image.chapterPosition,
+            )
+            nextGeneratedImage = if (pendingGeneratedImages.hasNext()) pendingGeneratedImages.next() else null
+        }
         val source = ReaderChapterSource(chapterIndex, title, result, position, semanticContent.toString(), sourceParagraphs)
         if (projection == null) return source
         projection.replace(edits)
