@@ -225,7 +225,16 @@ object ReaderPageNavigator {
                 if (range.last + 1 > contentEnd) contentEnd = range.last + 1
             }
         }
-        if (!hasPosition && page.elements.none { it is ReaderElement.Text && it.emphasized }) return null
+        val visualAnchor = if (!hasPosition) page.elements.asSequence()
+            .filterIsInstance<ReaderElement.Image>()
+            .filter { it.semanticLength == 0 }
+            .minOfOrNull { it.chapterPosition } else null
+        if (!hasPosition && visualAnchor == null && page.elements.none { it is ReaderElement.Text && it.emphasized }) return null
+        if (!hasPosition && visualAnchor != null) {
+            hasPosition = true
+            start = visualAnchor
+            contentEnd = visualAnchor
+        }
         var nextPageStart: Int? = null
         pages.getOrNull(pageIndex + 1)
             ?.takeIf { it.id.chapterIndex == page.id.chapterIndex }
@@ -279,13 +288,18 @@ object ReaderPageNavigator {
             val range = elementRange(element) ?: continue
             if (range.first < start) start = range.first
         }
-        return if (start == Int.MAX_VALUE) 0 else start
+        if (start != Int.MAX_VALUE) return start
+        return page.elements.asSequence()
+            .filterIsInstance<ReaderElement.Image>()
+            .filter { it.semanticLength == 0 }
+            .minOfOrNull { it.chapterPosition } ?: 0
     }
 
     private fun elementRange(element: ReaderElement): IntRange? = when (element) {
         is ReaderElement.Text -> if (element.emphasized) null else element.chapterPosition until
             (element.chapterPosition + element.value.length.coerceAtLeast(1))
-        is ReaderElement.Image -> element.chapterPosition..element.chapterPosition
+        is ReaderElement.Image -> if (element.semanticLength == 0) null else
+            element.chapterPosition until element.chapterPosition + element.semanticLength.coerceAtLeast(1)
         is ReaderElement.Spacer -> element.chapterPosition until element.chapterPosition + element.semanticLength
         else -> null
     }
