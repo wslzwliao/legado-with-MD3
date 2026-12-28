@@ -170,7 +170,11 @@ object ReaderPageNavigator {
             if (range.first < start) start = range.first
             if (range.last > endInclusive) endInclusive = range.last
         }
-        if (endInclusive == Int.MIN_VALUE) return false
+        if (endInclusive == Int.MIN_VALUE) {
+            return page.elements.asSequence()
+                .filterIsInstance<ReaderElement.Image>()
+                .any { it.semanticLength == 0 && it.chapterPosition == chapterPosition }
+        }
         return chapterPosition in start..endInclusive
     }
 
