@@ -303,7 +303,7 @@ content://providerHost/api/info
 Method = query
 ```
 
-返回 `apiVersion` 和 `features`，当前版本为 1，已提供 `generated-image-registry`。
+返回 `apiVersion` 和 `features`，当前版本为 1。当前能力包括 `generated-image-registry`、`inline-generated-images` 和 `semantic-chapter-content`。
 
 **注册或更新生成图片**
 
@@ -344,7 +344,7 @@ content://providerHost/generatedImage/delete?id=image_001
 Method = delete
 ```
 
-当前 v1 先提供图片元数据注册、查询和删除。图片字节读取、阅读器内实际插入绘制，以及预分页任务接口仍在实现中；不能仅凭注册成功就认为图片已经显示在正文中。
+当前 v1 已支持图片元数据注册、查询、删除，以及按语义锚点将图片插入正文并参与实际分页和绘制。图片字节由伴生应用的授权 `content://` URI 提供。按页数/章节的异步预分页任务接口仍在实现中。
 
 
 **获取用于生成图片锚点的标准正文**
