@@ -1539,6 +1539,19 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         }
     }
 
+    /** Rebuild a loaded chapter after the companion app registers or removes an illustration. */
+    fun onGeneratedImagesChanged(bookUrl: String, chapterIndex: Int) {
+        launch {
+            if (book?.bookUrl != bookUrl || chapterIndex !in readerChapterWindowRange) return@launch
+            loadContent(
+                index = chapterIndex,
+                upContent = true,
+                resetPageOffset = false,
+                preserveReadAloudPosition = true,
+            )
+        }
+    }
+
     fun relayoutContent() {
         loadContent(
             resetPageOffset = false,
