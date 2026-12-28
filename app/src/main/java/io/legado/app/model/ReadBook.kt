@@ -1542,6 +1542,8 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
     fun onGeneratedImagesChanged(bookUrl: String, chapterIndex: Int) {
         launch {
             if (book?.bookUrl != bookUrl || chapterIndex !in readerChapterWindowRange) return@launch
+            readerPaginationSnapshots = readerPaginationSnapshots - chapterIndex
+            publishSnapshot()
             loadContent(
                 index = chapterIndex,
                 upContent = true,
