@@ -33,7 +33,7 @@ object GeneratedImageController {
 
     data class ApiInfo(
         val apiVersion: Int = 1,
-        val features: List<String> = listOf("generated-image-registry"),
+        val features: List<String> = listOf("generated-image-registry", "inline-generated-images", "semantic-chapter-content"),
     )
 
     data class ProviderResponse<T>(
