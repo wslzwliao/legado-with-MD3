@@ -25,7 +25,8 @@ class ReaderProvider : ContentProvider() {
         SaveBookSource, SaveBookSources, DeleteBookSources, GetBookSource, GetBookSources,
         SaveRssSource, SaveRssSources, DeleteRssSources, GetRssSource, GetRssSources,
         SaveBook, GetBookshelf, RefreshToc, GetChapterList, GetBookContent, GetBookCover,
-        SaveBookProgress, ApiInfo, SaveGeneratedImage, GetGeneratedImages, DeleteGeneratedImage
+        SaveBookProgress, ApiInfo, SaveGeneratedImage, GetGeneratedImages, DeleteGeneratedImage,
+        GetChapterPagination
     }
 
     private val postBodyKey = "json"
@@ -52,6 +53,7 @@ class ReaderProvider : ContentProvider() {
                 addURI(authority, "generatedImage/insert", RequestCode.SaveGeneratedImage.ordinal)
                 addURI(authority, "generatedImages/query", RequestCode.GetGeneratedImages.ordinal)
                 addURI(authority, "generatedImage/delete", RequestCode.DeleteGeneratedImage.ordinal)
+                addURI(authority, "book/pagination/query", RequestCode.GetChapterPagination.ordinal)
             }
         }
     }
@@ -170,6 +172,37 @@ class ReaderProvider : ContentProvider() {
                     uri.getQueryParameter("chapterIndex")?.toIntOrNull(),
                 )
             })
+            RequestCode.GetChapterPagination -> {
+                val bookUrl = uri.getQueryParameter("url")
+                val chapterIndex = uri.getQueryParameter("index")?.toIntOrNull()
+                if (bookUrl.isNullOrBlank() || chapterIndex == null || chapterIndex < 0) {
+                    SimpleCursor(GeneratedImageController.ProviderResponse<ChapterPaginationResult>(
+                        isSuccess = false,
+                        errorMsg = "Missing or invalid url/index",
+                    ))
+                } else {
+                    if (uri.getQueryParameter("request") == "true") {
+                        ReadBook.requestChapterPagination(bookUrl, chapterIndex)
+                    }
+                    val isActiveBook = ReadBook.book?.bookUrl == bookUrl
+                    val snapshot = if (isActiveBook) ReadBook.readerPagination(chapterIndex) else null
+                    val result = when {
+                        !isActiveBook -> ChapterPaginationResult("unavailable", chapterIndex)
+                        snapshot == null -> ChapterPaginationResult("pending", chapterIndex)
+                        else -> ChapterPaginationResult(
+                            status = "ready",
+                            chapterIndex = snapshot.chapterIndex,
+                            pageStarts = snapshot.pageStarts,
+                            contentEnd = snapshot.contentEnd,
+                            generation = snapshot.generation,
+                        )
+                    }
+                    SimpleCursor(GeneratedImageController.ProviderResponse(
+                        isSuccess = true,
+                        data = result,
+                    ))
+                }
+            }
             else -> throw IllegalStateException(
                 "Unexpected value: " + RequestCode.entries[sMatcher.match(uri)].name
             )
@@ -181,6 +214,14 @@ class ReaderProvider : ContentProvider() {
         selectionArgs: Array<String>?
     ) = throw UnsupportedOperationException("Not yet implemented")
 
+
+    private data class ChapterPaginationResult(
+        val status: String,
+        val chapterIndex: Int,
+        val pageStarts: List<Int> = emptyList(),
+        val contentEnd: Int = 0,
+        val generation: Long = 0L,
+    )
 
     /**
      * Simple inner class to deliver json callback data.
