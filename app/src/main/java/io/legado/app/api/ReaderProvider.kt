@@ -68,17 +68,19 @@ class ReaderProvider : ContentProvider() {
         selectionArgs: Array<String>?
     ): Int {
         if (sMatcher.match(uri) < 0) return -1
+        var deletedGeneratedImage = 0
         when (RequestCode.entries[sMatcher.match(uri)]) {
             RequestCode.DeleteBookSources -> BookSourceController.deleteSources(selection)
             RequestCode.DeleteRssSources -> RssSourceController.deleteSources(selection)
             RequestCode.DeleteGeneratedImage -> context?.let {
-                GeneratedImageController.delete(it, uri.getQueryParameter("id") ?: selection)
+                val result = GeneratedImageController.delete(it, uri.getQueryParameter("id") ?: selection)
+                if (result.isSuccess) deletedGeneratedImage = 1
             }
             else -> throw IllegalStateException(
                 "Unexpected value: " + RequestCode.entries[sMatcher.match(uri)].name
             )
         }
-        return 0
+        return deletedGeneratedImage
     }
 
     override fun getType(uri: Uri) = throw UnsupportedOperationException("Not yet implemented")
