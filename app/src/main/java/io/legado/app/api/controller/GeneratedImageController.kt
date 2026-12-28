@@ -83,6 +83,9 @@ object GeneratedImageController {
         return ProviderResponse(isSuccess = true, data = records)
     }
 
+    fun findById(context: Context, id: String?): GeneratedReaderImage? =
+        id?.let { target -> read(context).firstOrNull { it.id == target } }
+
     fun delete(context: Context, id: String?): ProviderResponse<Boolean> {
         if (id.isNullOrBlank()) return failure("Missing image id")
         synchronized(this) {
@@ -96,10 +99,11 @@ object GeneratedImageController {
 
     private fun validate(item: GeneratedReaderImage?): String? {
         if (item == null) return "Empty generated image"
-        if (item.id.isBlank()) return "Missing id"
-        if (item.bookUrl.isBlank()) return "Missing bookUrl"
+        if (item.id.isNullOrBlank()) return "Missing id"
+        if (item.bookUrl.isNullOrBlank()) return "Missing bookUrl"
         if (item.chapterIndex < 0 || item.chapterPosition < 0) return "Invalid chapter anchor"
         if (item.width <= 0 || item.height <= 0) return "Invalid image dimensions"
+        if (item.imageUri.isNullOrBlank()) return "Missing imageUri"
         val uri = runCatching { Uri.parse(item.imageUri) }.getOrNull()
         if (uri?.scheme != "content" || uri.authority.isNullOrBlank()) {
             return "imageUri must be a grantable content:// URI"
