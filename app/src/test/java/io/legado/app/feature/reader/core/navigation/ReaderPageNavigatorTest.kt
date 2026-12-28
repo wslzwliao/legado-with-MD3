@@ -498,6 +498,8 @@ class ReaderPageNavigatorTest {
         assertEquals(27, ReaderPageNavigator.pageStart(imagePage))
         assertTrue(ReaderPageNavigator.containsChapterPosition(imagePage, 27))
         assertEquals(0, ReaderPageNavigator.locateReadyPage(listOf(imagePage), 4, 27, true))
+        val followingText = textPage(1, 27, "乙")
+        assertEquals(0, ReaderPageNavigator.locateOrNull(listOf(imagePage, followingText), 4, 27))
     }
 
 }
