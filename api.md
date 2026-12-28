@@ -345,3 +345,13 @@ Method = delete
 ```
 
 当前 v1 先提供图片元数据注册、查询和删除。图片字节读取、阅读器内实际插入绘制，以及预分页任务接口仍在实现中；不能仅凭注册成功就认为图片已经显示在正文中。
+
+
+**获取用于生成图片锚点的标准正文**
+
+```
+content://providerHost/book/content/query?url=xxx&index=12&format=semantic
+Method = query
+```
+
+当 `format=semantic` 时，`data.semanticContent` 返回阅读器实际使用的标准正文字符串，`data.characterCount` 和段落范围也采用同一套 UTF-16 坐标。shengtu 应先读取该字段，再计算和提交 `chapterPosition`；不要直接用原始 HTML/书源文本的字符串偏移代替。
