@@ -129,7 +129,10 @@ data class ReaderLocalPresentation(
                     originalHint.copy(decorations = originalHint.decorations.filterNot { it.kind == ReaderParagraphDecorationKind.BULLET })
                 } else originalHint
                 val items = block.items.flatMap { item ->
-                    if (item !is ReaderChapterInlineSource.Text) return@flatMap if (item.chapterPosition in from until until) {
+                    if (item !is ReaderChapterInlineSource.Text) return@flatMap if (
+                        item.chapterPosition in from until until ||
+                            (item is ReaderChapterInlineSource.GeneratedImage && until == end && item.chapterPosition == end)
+                    ) {
                         if (item is ReaderChapterInlineSource.Image) listOf(item.copy(presentation = images.singleOrNull {
                             it.start == item.chapterPosition && it.endExclusive == item.chapterPosition + 1
                         }?.presentation)) else listOf(item)
