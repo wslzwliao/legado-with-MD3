@@ -496,6 +496,8 @@ class ReaderPageNavigatorTest {
         assertEquals(27, context?.startPosition)
         assertEquals(27, context?.endPosition)
         assertEquals(27, ReaderPageNavigator.pageStart(imagePage))
+        assertTrue(ReaderPageNavigator.containsChapterPosition(imagePage, 27))
+        assertEquals(0, ReaderPageNavigator.locateReadyPage(listOf(imagePage), 4, 27, true))
     }
 
 }
