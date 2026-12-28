@@ -12,7 +12,7 @@ import android.net.Uri
 import com.google.gson.Gson
 import io.legado.app.api.controller.BookController
 import io.legado.app.api.controller.BookSourceController
-import io.legado.app.api.controller.GeneratedImageController
+import io.legado.app.model.GeneratedImageController
 import io.legado.app.model.ReadBook
 import io.legado.app.api.controller.RssSourceController
 import kotlinx.coroutines.runBlocking
