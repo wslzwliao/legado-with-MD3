@@ -514,6 +514,22 @@ class ReaderChapterBlockMeasurer(
                             }
                         }
                     }
+                    is ReaderChapterInlineSource.GeneratedImage -> {
+                        val originalWidth = item.widthPx.coerceAtLeast(1f)
+                        val originalHeight = item.heightPx.coerceAtLeast(1f)
+                        val availableWidth = style.imageAvailableWidthPx?.takeIf { it > 0f }
+                            ?: originalWidth
+                        val width = minOf(originalWidth, availableWidth)
+                        val height = originalHeight * (width / originalWidth)
+                        inline += ReaderMeasuredInlineItem.Image(
+                            source = item.source,
+                            widthPx = width,
+                            heightPx = height,
+                            chapterPosition = item.chapterPosition,
+                            useMeasuredBounds = true,
+                            semanticLength = 0,
+                        )
+                    }
                     is ReaderChapterInlineSource.BgmScene -> {
                         inline += ReaderMeasuredInlineItem.BgmScene(
                             widthPx = bgmCapsuleWidthPx(item.poolName, item.trackName),
