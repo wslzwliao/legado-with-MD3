@@ -327,7 +327,7 @@ content://providerHost/generatedImage/insert
 Method = insert
 ```
 
-`chapterPosition` 是章节正文的 UTF-16 字符偏移，不是页码。`imageUri` 必须是伴生应用提供、可授权读取的 `content://` URI。相同 `id` 在同一本书同一章节内重复注册会更新记录；不能将已有 ID 改绑到其他书籍或章节。
+`chapterPosition` 是 `format=semantic` 返回的标准正文 UTF-16 字符偏移，不是页码。`imageUri` 必须是伴生应用提供、可授权读取的 `content://` URI。宿主注册时会将图片复制到自己的私有持久化目录，后续绘制不依赖伴生应用持续运行或保留 URI 授权。相同 `id` 在同一本书同一章节内重复注册会更新记录；不能将已有 ID 改绑到其他书籍或章节。
 
 **查询生成图片**
 
