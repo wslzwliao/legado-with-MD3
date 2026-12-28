@@ -1,0 +1,36 @@
+name: Android host validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/shengtu-inline-generated-images]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-host-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-37.2" "build-tools;36.0.0"
+
+      - name: Validate host reader
+        run: ./gradlew :app:compileAppCoreDebugKotlin :app:testAppCoreDebugUnitTest --no-daemon
