@@ -12,8 +12,8 @@ import org.jsoup.nodes.TextNode
 data class ReaderWebChapter(
     val title: String,
     val characterCount: Int,
-    val semanticContent: String,
     val paragraphs: List<ReaderWebParagraph>,
+    val semanticContent: String = "",
 ) {
     companion object {
         fun fromSource(source: ReaderChapterSource): ReaderWebChapter {
@@ -42,7 +42,7 @@ data class ReaderWebChapter(
                 }
                 ReaderWebParagraph(html, paragraph.start, paragraph.endExclusive)
             }.filter { it.endExclusive > it.start }
-            return ReaderWebChapter(source.title, source.characterCount, source.semanticContent, paragraphs)
+            return ReaderWebChapter(source.title, source.characterCount, paragraphs, source.semanticContent)
         }
     }
 }
