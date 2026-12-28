@@ -136,6 +136,13 @@ object ReaderPageNavigator {
     fun locateOrNull(pages: List<ReaderPage>, chapterIndex: Int, chapterPosition: Int): Int? {
         val chapterPages = pages.withIndex().filter { it.value.id.chapterIndex == chapterIndex }
         if (chapterPages.isEmpty()) return null
+        // A visual-only image page and the following text page may share the same UTF-16 anchor.
+        // Prefer the image page for an exact anchor hit instead of letting lastOrNull skip it.
+        chapterPages.firstOrNull { (_, page) ->
+            page.elements.any { it is ReaderElement.Image && it.semanticLength == 0 &&
+                it.chapterPosition == chapterPosition } &&
+                page.elements.none { elementRange(it) != null }
+        }?.let { return it.index }
         return chapterPages.lastOrNull { pageStart(it.value) <= chapterPosition }?.index
             ?: chapterPages.first().index
     }
