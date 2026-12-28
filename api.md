@@ -291,3 +291,57 @@ Method = query
 URL = content://providerHost/book/cover/query?path=xxxx
 Method = query
 ```
+#### Shengtu 生成插图接口（API v1）
+
+以下接口通过 `ContentProvider` 调用。所有查询结果仍使用单列 `result` 返回 JSON，结构为
+`{ "isSuccess": true, "data": ..., "errorMsg": "" }`。
+
+**查询接口能力**
+
+```
+content://providerHost/api/info
+Method = query
+```
+
+返回 `apiVersion` 和 `features`，当前版本为 1，已提供 `generated-image-registry`。
+
+**注册或更新生成图片**
+
+创建 `Key="json"` 的 `ContentValues`，内容为：
+
+```json
+{
+  "id": "image_001",
+  "bookUrl": "book_url",
+  "chapterIndex": 12,
+  "chapterPosition": 1532,
+  "imageUri": "content://companion.images/image_001",
+  "width": 1024,
+  "height": 768,
+  "promptVersion": 1
+}
+```
+
+```
+content://providerHost/generatedImage/insert
+Method = insert
+```
+
+`chapterPosition` 是章节正文的 UTF-16 字符偏移，不是页码。`imageUri` 必须是伴生应用提供、可授权读取的 `content://` URI。相同 `id` 在同一本书同一章节内重复注册会更新记录；不能将已有 ID 改绑到其他书籍或章节。
+
+**查询生成图片**
+
+```
+content://providerHost/generatedImages/query?bookUrl=xxx
+content://providerHost/generatedImages/query?bookUrl=xxx&chapterIndex=12
+Method = query
+```
+
+**删除生成图片**
+
+```
+content://providerHost/generatedImage/delete?id=image_001
+Method = delete
+```
+
+当前 v1 先提供图片元数据注册、查询和删除。图片字节读取、阅读器内实际插入绘制，以及预分页任务接口仍在实现中；不能仅凭注册成功就认为图片已经显示在正文中。
