@@ -109,7 +109,7 @@ object GeneratedImageController {
             return "imageUri must be a grantable content:// URI"
         }
         val readable = runCatching {
-            context.contentResolver.openInputStream(uri)?.use { it.read() >= -1 } ?: false
+            context.contentResolver.openInputStream(uri)?.use { true } ?: false
         }.getOrDefault(false)
         if (!readable) return "imageUri is not readable; grant the host read permission before registration"
         return null
