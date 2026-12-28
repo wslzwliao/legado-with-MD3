@@ -962,4 +962,41 @@ class ReaderChapterBlockMeasurerTest {
             .flatMap { it.items }.filterIsInstance<ReaderMeasuredInlineItem.Text>()
             .count { it.rubyText != null })
     }
+    @Test
+    fun generatedIllustrationIsScaledToFitTheAvailablePageRectangle() = runBlocking {
+        val source = ReaderChapterSourceParser.parse(
+            chapterIndex = 3,
+            title = "",
+            paragraphs = listOf("甲乙"),
+            includeTitle = false,
+            adaptSpecialStyle = false,
+            generatedImages = listOf(
+                io.legado.app.feature.reader.core.source.ReaderChapterGeneratedImage(
+                    id = "generated-tall",
+                    source = "file:///reader/generated-tall.png",
+                    widthPx = 400f,
+                    heightPx = 400f,
+                    chapterPosition = 1,
+                ),
+            ),
+        )
+        val measurer = ReaderChapterBlockMeasurer(shaper, shaper, { null })
+        val measured = measurer.measure(
+            source,
+            style.copy(
+                bodyIndentCharacters = 0,
+                imageAvailableWidthPx = 200f,
+                imageAvailableHeightPx = 100f,
+            ),
+        ) as ReaderChapterMeasureResult.Success
+        val image = measured.blocks
+            .filterIsInstance<ReaderMeasuredBlock.InlineParagraph>()
+            .flatMap { it.items }
+            .filterIsInstance<ReaderMeasuredInlineItem.Image>()
+            .single()
+        assertEquals(100f, image.widthPx, 0.01f)
+        assertEquals(100f, image.heightPx, 0.01f)
+        assertEquals(0, image.semanticLength)
+    }
+
 }
