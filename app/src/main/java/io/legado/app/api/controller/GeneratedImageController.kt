@@ -51,7 +51,7 @@ object GeneratedImageController {
             gson.fromJson(json, GeneratedReaderImage::class.java)
         }.getOrElse { return failure("Invalid generated image JSON: ${it.message.orEmpty()}") }
 
-        val validationError = validate(item)
+        val validationError = validate(context, item)
         if (validationError != null) return failure(validationError)
 
         synchronized(this) {
@@ -97,7 +97,7 @@ object GeneratedImageController {
         return ProviderResponse(isSuccess = true, data = true)
     }
 
-    private fun validate(item: GeneratedReaderImage?): String? {
+    private fun validate(context: Context, item: GeneratedReaderImage?): String? {
         if (item == null) return "Empty generated image"
         if (item.id.isNullOrBlank()) return "Missing id"
         if (item.bookUrl.isNullOrBlank()) return "Missing bookUrl"
@@ -108,6 +108,10 @@ object GeneratedImageController {
         if (uri?.scheme != "content" || uri.authority.isNullOrBlank()) {
             return "imageUri must be a grantable content:// URI"
         }
+        val readable = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { it.read() >= -1 } ?: false
+        }.getOrDefault(false)
+        if (!readable) return "imageUri is not readable; grant the host read permission before registration"
         return null
     }
 
