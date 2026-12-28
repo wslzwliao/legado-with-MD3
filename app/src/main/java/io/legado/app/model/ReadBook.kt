@@ -1552,6 +1552,20 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         }
     }
 
+    /** Ask the active reader session to prepare a chapter layout for companion pre-generation. */
+    fun requestChapterPagination(bookUrl: String, chapterIndex: Int) {
+        launch {
+            if (book?.bookUrl != bookUrl || chapterIndex !in readerChapterWindowRange) return@launch
+            if (readerPagination(chapterIndex) != null) return@launch
+            loadContent(
+                index = chapterIndex,
+                upContent = false,
+                resetPageOffset = false,
+                preserveReadAloudPosition = true,
+            )
+        }
+    }
+
     fun relayoutContent() {
         loadContent(
             resetPageOffset = false,
