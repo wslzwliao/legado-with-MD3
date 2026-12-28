@@ -85,6 +85,7 @@ class ReaderProvider : ContentProvider() {
 
     override fun insert(uri: Uri, values: ContentValues?): Uri? {
         if (sMatcher.match(uri) < 0) return null
+        var insertedGeneratedImageId: String? = null
         runBlocking {
             when (RequestCode.entries[sMatcher.match(uri)]) {
                 RequestCode.SaveBookSource -> values?.let {
@@ -112,7 +113,9 @@ class ReaderProvider : ContentProvider() {
                 }
 
                 RequestCode.SaveGeneratedImage -> context?.let { appContext ->
-                    GeneratedImageController.register(appContext, values?.getAsString(postBodyKey))
+                    val result = GeneratedImageController.register(appContext, values?.getAsString(postBodyKey))
+                    if (!result.isSuccess) throw IllegalArgumentException(result.errorMsg)
+                    insertedGeneratedImageId = result.data?.id
                 }
 
                 else -> throw IllegalStateException(
@@ -120,7 +123,7 @@ class ReaderProvider : ContentProvider() {
                 )
             }
         }
-        return null
+        return insertedGeneratedImageId?.let { Uri.withAppendedPath(uri, it) }
     }
 
     override fun query(
