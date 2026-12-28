@@ -337,6 +337,10 @@ object LegacyReaderChapterPaginator {
                         paginationStyle.paddingLeftPx - paginationStyle.paddingRightPx -
                         contentPaddingLeftPx - contentPaddingRightPx
                     ).coerceAtLeast(0).toFloat(),
+                imageAvailableHeightPx = (
+                    viewportHeightPx - paginationStyle.paddingTopPx - paginationStyle.paddingBottomPx -
+                        contentPaddingTopPx - contentPaddingBottomPx
+                    ).coerceAtLeast(1).toFloat(),
                 bodyLineHeightPx = paginationStyle.bodyTextHeightPx,
                 bodyBaselineOffsetPx = paginationStyle.bodyBaselineOffsetPx,
                 titleLineHeightPx = paginationStyle.titleTextHeightPx,
