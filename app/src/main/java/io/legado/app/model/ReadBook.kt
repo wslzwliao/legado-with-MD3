@@ -18,6 +18,8 @@ import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.domain.gateway.ReadSettingsGateway
 import io.legado.app.feature.reader.core.navigation.ReaderChapterPaginationSnapshot
 import io.legado.app.feature.reader.core.source.ReaderChapterSourceParser
+import io.legado.app.feature.reader.core.source.ReaderChapterGeneratedImage
+import io.legado.app.api.controller.GeneratedImageController
 import io.legado.app.feature.reader.core.semantic.ReaderSemanticLocation
 import io.legado.app.feature.reader.legacy.LegacyReaderChapterPaginationResult
 import io.legado.app.feature.reader.legacy.LegacyReaderChapterPaginator
@@ -1947,6 +1949,17 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
             emptyMap()
         }
         val castRenderHash = CastRenderOptions.signatureFor(book.bookUrl, chapter.index)
+        val generatedImages = runCatching {
+            GeneratedImageController.query(appCtx, book.bookUrl, chapter.index).data.orEmpty().map { image ->
+                ReaderChapterGeneratedImage(
+                    id = image.id,
+                    source = image.imageUri,
+                    widthPx = image.width.toFloat(),
+                    heightPx = image.height.toFloat(),
+                    chapterPosition = image.chapterPosition,
+                )
+            }
+        }.getOrDefault(emptyList())
         val readerSource = ReaderPerfTrace.section("content.source-parse") {
             ReaderChapterSourceParser.parse(
                 chapterIndex = chapter.index,
@@ -1958,6 +1971,7 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
                 htmlSemanticTextResolver = AndroidReaderHtmlSemanticTextResolver,
                 castLabels = castLabels,
                 bgmScenes = bgmScenes,
+                generatedImages = generatedImages,
             )
         }
         val readerChapterInput = ReaderChapterInput(
