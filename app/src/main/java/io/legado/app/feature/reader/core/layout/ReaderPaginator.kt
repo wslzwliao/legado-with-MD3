@@ -610,7 +610,7 @@ internal class ReaderPaginationSession(
                     clusters += item.value
                 }
 
-                is ReaderMeasuredInlineItem.Image -> clusters += if (item.semanticLength == 0) "" else "\uFFFC"
+                is ReaderMeasuredInlineItem.Image -> clusters += "\uFFFC"
                 is ReaderMeasuredInlineItem.RoleCast -> clusters += "\uFFFC"
                 is ReaderMeasuredInlineItem.BgmScene -> clusters += ""
             }
