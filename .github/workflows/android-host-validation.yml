@@ -34,5 +34,13 @@ jobs:
       - name: Install Android SDK components
         run: sdkmanager "platforms;android-37.2" "build-tools;36.0.0"
 
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Prepare pinned UI fork artifacts
+        run: python scripts/prepare-ui-forks.py
+
       - name: Validate host reader
         run: ./gradlew :app:compileAppCoreDebugKotlin :app:testAppCoreDebugUnitTest --no-daemon
