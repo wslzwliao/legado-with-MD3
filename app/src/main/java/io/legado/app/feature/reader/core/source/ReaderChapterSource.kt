@@ -221,14 +221,14 @@ object ReaderChapterSourceParser {
             var cursor = 0
             // 多角色分配：在 Text 片段内把标记插到对应开引号后，并推进全局引号计数
             fun appendGeneratedAtCurrentPosition() {
-                while (nextGeneratedImage != null && nextGeneratedImage!!.chapterPosition == position) {
+                while (nextGeneratedImage != null && nextGeneratedImage!!.chapterPosition <= position) {
                     val image = nextGeneratedImage!!
                     inlineItems += ReaderChapterInlineSource.GeneratedImage(
                         id = image.id,
                         source = image.source,
                         widthPx = image.widthPx,
                         heightPx = image.heightPx,
-                        chapterPosition = position,
+                        chapterPosition = nextGeneratedImage!!.chapterPosition,
                     )
                     nextGeneratedImage = if (pendingGeneratedImages.hasNext()) pendingGeneratedImages.next() else null
                 }
@@ -263,6 +263,7 @@ object ReaderChapterSourceParser {
                     })
             }
             imagePattern.findAll(rawParagraph).forEach { match ->
+                appendGeneratedAtCurrentPosition()
                 if (cursor < match.range.first) {
                     val text = rawParagraph.substring(cursor, match.range.first)
                     if (text.isNotEmpty()) {
