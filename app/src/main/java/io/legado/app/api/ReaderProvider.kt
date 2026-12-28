@@ -13,6 +13,7 @@ import com.google.gson.Gson
 import io.legado.app.api.controller.BookController
 import io.legado.app.api.controller.BookSourceController
 import io.legado.app.api.controller.GeneratedImageController
+import io.legado.app.model.ReadBook
 import io.legado.app.api.controller.RssSourceController
 import kotlinx.coroutines.runBlocking
 
@@ -74,7 +75,10 @@ class ReaderProvider : ContentProvider() {
             RequestCode.DeleteRssSources -> RssSourceController.deleteSources(selection)
             RequestCode.DeleteGeneratedImage -> context?.let {
                 val result = GeneratedImageController.delete(it, uri.getQueryParameter("id") ?: selection)
-                if (result.isSuccess) deletedGeneratedImage = 1
+                if (result.isSuccess) {
+                    deletedGeneratedImage = 1
+                    ReadBook.relayoutContent()
+                }
             }
             else -> throw IllegalStateException(
                 "Unexpected value: " + RequestCode.entries[sMatcher.match(uri)].name
@@ -118,6 +122,7 @@ class ReaderProvider : ContentProvider() {
                     val result = GeneratedImageController.register(appContext, values?.getAsString(postBodyKey))
                     if (!result.isSuccess) throw IllegalArgumentException(result.errorMsg)
                     insertedGeneratedImageId = result.data?.id
+                    result.data?.let { ReadBook.onGeneratedImagesChanged(it.bookUrl, it.chapterIndex) }
                 }
 
                 else -> throw IllegalStateException(
