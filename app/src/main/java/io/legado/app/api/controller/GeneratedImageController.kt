@@ -99,7 +99,7 @@ object GeneratedImageController {
 
     private fun validate(context: Context, item: GeneratedReaderImage?): String? {
         if (item == null) return "Empty generated image"
-        if (item.id.isNullOrBlank()) return "Missing id"
+        if (item.id.isNullOrBlank() || !item.id.matches(Regex("[A-Za-z0-9._-]{1,128}"))) return "Invalid image id"
         if (item.bookUrl.isNullOrBlank()) return "Missing bookUrl"
         if (item.chapterIndex < 0 || item.chapterPosition < 0) return "Invalid chapter anchor"
         if (item.width <= 0 || item.height <= 0) return "Invalid image dimensions"
