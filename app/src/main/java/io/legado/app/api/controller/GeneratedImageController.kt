@@ -62,7 +62,7 @@ object GeneratedImageController {
         val validationError = validate(context, item)
         if (validationError != null) return failure(validationError)
         val storedItem = runCatching {
-            item.copy(imageUri = persistImage(context, Uri.parse(item.imageUri), item.id).toURI().toString())
+            item.copy(imageUri = Uri.fromFile(persistImage(context, Uri.parse(item.imageUri), item.id)).toString())
         }.getOrElse { return failure("Unable to copy generated image into reader storage: ${it.message.orEmpty()}") }
 
         synchronized(this) {
