@@ -132,6 +132,7 @@ data class ReaderChapterMeasureStyle(
      */
     val imageAlignment: ReaderTextAlignment? = null,
     val imageAvailableWidthPx: Float? = null,
+    val imageAvailableHeightPx: Float? = null,
     /** true = 带 click 动作脚本的图片（段评气泡）不参与排版：不产出测量项，也不解析图片尺寸。 */
     val excludeActionImages: Boolean = false,
     val localImageDensity: Float = 1f,
@@ -519,8 +520,15 @@ class ReaderChapterBlockMeasurer(
                         val originalHeight = item.heightPx.coerceAtLeast(1f)
                         val availableWidth = style.imageAvailableWidthPx?.takeIf { it > 0f }
                             ?: originalWidth
-                        val width = minOf(originalWidth, availableWidth)
-                        val height = originalHeight * (width / originalWidth)
+                        val availableHeight = style.imageAvailableHeightPx?.takeIf { it > 0f }
+                            ?: originalHeight
+                        val scale = minOf(
+                            1f,
+                            availableWidth / originalWidth,
+                            availableHeight / originalHeight,
+                        )
+                        val width = originalWidth * scale
+                        val height = originalHeight * scale
                         inline += ReaderMeasuredInlineItem.Image(
                             source = item.source,
                             widthPx = width,
