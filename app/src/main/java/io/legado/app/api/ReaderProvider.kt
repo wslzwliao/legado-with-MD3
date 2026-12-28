@@ -12,6 +12,7 @@ import android.net.Uri
 import com.google.gson.Gson
 import io.legado.app.api.controller.BookController
 import io.legado.app.api.controller.BookSourceController
+import io.legado.app.api.controller.GeneratedImageController
 import io.legado.app.api.controller.RssSourceController
 import kotlinx.coroutines.runBlocking
 
@@ -23,7 +24,7 @@ class ReaderProvider : ContentProvider() {
         SaveBookSource, SaveBookSources, DeleteBookSources, GetBookSource, GetBookSources,
         SaveRssSource, SaveRssSources, DeleteRssSources, GetRssSource, GetRssSources,
         SaveBook, GetBookshelf, RefreshToc, GetChapterList, GetBookContent, GetBookCover,
-        SaveBookProgress
+        SaveBookProgress, ApiInfo, SaveGeneratedImage, GetGeneratedImages, DeleteGeneratedImage
     }
 
     private val postBodyKey = "json"
@@ -46,6 +47,10 @@ class ReaderProvider : ContentProvider() {
                 addURI(authority, "book/chapter/query", RequestCode.GetChapterList.ordinal)
                 addURI(authority, "book/content/query", RequestCode.GetBookContent.ordinal)
                 addURI(authority, "book/cover/query", RequestCode.GetBookCover.ordinal)
+                addURI(authority, "api/info", RequestCode.ApiInfo.ordinal)
+                addURI(authority, "generatedImage/insert", RequestCode.SaveGeneratedImage.ordinal)
+                addURI(authority, "generatedImages/query", RequestCode.GetGeneratedImages.ordinal)
+                addURI(authority, "generatedImage/delete", RequestCode.DeleteGeneratedImage.ordinal)
             }
         }
     }
@@ -66,6 +71,9 @@ class ReaderProvider : ContentProvider() {
         when (RequestCode.entries[sMatcher.match(uri)]) {
             RequestCode.DeleteBookSources -> BookSourceController.deleteSources(selection)
             RequestCode.DeleteRssSources -> RssSourceController.deleteSources(selection)
+            RequestCode.DeleteGeneratedImage -> context?.let {
+                GeneratedImageController.delete(it, uri.getQueryParameter("id") ?: selection)
+            }
             else -> throw IllegalStateException(
                 "Unexpected value: " + RequestCode.entries[sMatcher.match(uri)].name
             )
@@ -103,6 +111,10 @@ class ReaderProvider : ContentProvider() {
                     BookController.saveBookProgress(values.getAsString(postBodyKey))
                 }
 
+                RequestCode.SaveGeneratedImage -> context?.let { appContext ->
+                    GeneratedImageController.register(appContext, values?.getAsString(postBodyKey))
+                }
+
                 else -> throw IllegalStateException(
                     "Unexpected value: " + RequestCode.entries[sMatcher.match(uri)].name
                 )
@@ -135,6 +147,14 @@ class ReaderProvider : ContentProvider() {
             RequestCode.RefreshToc -> SimpleCursor(BookController.refreshToc(map))
             RequestCode.GetChapterList -> SimpleCursor(BookController.getChapterList(map))
             RequestCode.GetBookCover -> SimpleCursor(BookController.getCover(map))
+            RequestCode.ApiInfo -> SimpleCursor(GeneratedImageController.apiInfo())
+            RequestCode.GetGeneratedImages -> SimpleCursor(context?.let {
+                GeneratedImageController.query(
+                    it,
+                    uri.getQueryParameter("bookUrl"),
+                    uri.getQueryParameter("chapterIndex")?.toIntOrNull(),
+                )
+            })
             else -> throw IllegalStateException(
                 "Unexpected value: " + RequestCode.entries[sMatcher.match(uri)].name
             )
@@ -152,7 +172,7 @@ class ReaderProvider : ContentProvider() {
      *
      * Only getString() makes sense.
      */
-    private class SimpleCursor(data: ReturnData?) : MatrixCursor(arrayOf("result"), 1) {
+    private class SimpleCursor(data: Any?) : MatrixCursor(arrayOf("result"), 1) {
 
         private val mData: String = Gson().toJson(data)
 
