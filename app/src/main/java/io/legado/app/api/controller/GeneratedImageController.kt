@@ -47,9 +47,13 @@ object GeneratedImageController {
 
     fun register(context: Context, json: String?): ProviderResponse<GeneratedReaderImage> {
         if (json.isNullOrBlank()) return failure("Missing JSON body")
-        val item = runCatching {
+        val parsed = runCatching {
             gson.fromJson(json, GeneratedReaderImage::class.java)
         }.getOrElse { return failure("Invalid generated image JSON: ${it.message.orEmpty()}") }
+        val item = parsed?.copy(
+            promptVersion = parsed.promptVersion.coerceAtLeast(1),
+            createdAt = parsed.createdAt.takeIf { it > 0L } ?: System.currentTimeMillis(),
+        ) ?: return failure("Empty generated image")
 
         val validationError = validate(context, item)
         if (validationError != null) return failure(validationError)
