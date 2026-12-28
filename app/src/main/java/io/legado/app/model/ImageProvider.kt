@@ -319,7 +319,7 @@ object ImageProvider {
 
     /** Decode a grantable companion-app URI without routing it through BookHelp's book cache. */
     private fun decodeContentUri(src: String, width: Int, height: Int?): Bitmap {
-        val key = "content:$src"
+        val key = "content:$src|${width}x${height ?: 0}"
         getNotRecycled(key)?.let { return it }
         return runCatching {
             val uri = android.net.Uri.parse(src)
