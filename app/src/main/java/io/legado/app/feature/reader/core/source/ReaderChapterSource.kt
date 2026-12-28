@@ -50,6 +50,15 @@ sealed interface ReaderChapterInlineSource {
         val action: String? = null,
         val presentation: ReaderLocalImagePresentation? = null,
     ) : ReaderChapterInlineSource
+
+    /** Generated illustration: occupies layout space but never enters semanticContent. */
+    data class GeneratedImage(
+        val id: String,
+        val source: String,
+        val widthPx: Float,
+        val heightPx: Float,
+        override val chapterPosition: Int,
+    ) : ReaderChapterInlineSource
     data class BlankLine(override val chapterPosition: Int) : ReaderChapterInlineSource
 
     /**
