@@ -73,11 +73,13 @@ class ReaderProvider : ContentProvider() {
         when (RequestCode.entries[sMatcher.match(uri)]) {
             RequestCode.DeleteBookSources -> BookSourceController.deleteSources(selection)
             RequestCode.DeleteRssSources -> RssSourceController.deleteSources(selection)
-            RequestCode.DeleteGeneratedImage -> context?.let {
-                val result = GeneratedImageController.delete(it, uri.getQueryParameter("id") ?: selection)
+            RequestCode.DeleteGeneratedImage -> context?.let { appContext ->
+                val id = uri.getQueryParameter("id") ?: selection
+                val previous = GeneratedImageController.findById(appContext, id)
+                val result = GeneratedImageController.delete(appContext, id)
                 if (result.isSuccess) {
                     deletedGeneratedImage = 1
-                    ReadBook.relayoutContent()
+                    previous?.let { ReadBook.onGeneratedImagesChanged(it.bookUrl, it.chapterIndex) }
                 }
             }
             else -> throw IllegalStateException(
