@@ -477,4 +477,25 @@ class ReaderPageNavigatorTest {
             ReaderPageNavigator.locateOrNull(pages, chapterIndex = 4, chapterPosition = 25)
         )
     }
+    @Test
+    fun imageOnlyGeneratedPageHasAStableNavigationAnchor() {
+        val imagePage = page(0, 0).copy(
+            text = "",
+            elements = listOf(
+                ReaderElement.Image(
+                    bounds = ReaderRect(0f, 0f, 100f, 80f),
+                    source = "content://com.example.shengtu.generatedImages/images/one.png",
+                    action = null,
+                    chapterPosition = 27,
+                    inline = false,
+                    semanticLength = 0,
+                ),
+            ),
+        )
+        val context = ReaderPageNavigator.pageContext(listOf(imagePage), 0, "") 
+        assertEquals(27, context?.startPosition)
+        assertEquals(27, context?.endPosition)
+        assertEquals(27, ReaderPageNavigator.pageStart(imagePage))
+    }
+
 }
