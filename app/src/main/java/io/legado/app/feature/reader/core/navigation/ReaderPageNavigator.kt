@@ -225,6 +225,7 @@ object ReaderPageNavigator {
                 if (range.last + 1 > contentEnd) contentEnd = range.last + 1
             }
         }
+        val hasSemanticPosition = hasPosition
         val visualAnchor = if (!hasPosition) page.elements.asSequence()
             .filterIsInstance<ReaderElement.Image>()
             .filter { it.semanticLength == 0 }
@@ -265,7 +266,9 @@ object ReaderPageNavigator {
             chapterIndex = page.id.chapterIndex,
             chapterTitle = page.chapterTitle,
             startPosition = start,
-            endPosition = nextPageStart ?: contentEnd.coerceAtLeast(start + 1),
+            endPosition = nextPageStart ?: if (!hasSemanticPosition && visualAnchor != null) {
+                visualAnchor
+            } else contentEnd.coerceAtLeast(start + 1),
             text = bodyText ?: page.text,
             contentStartPosition = firstBodyParagraph?.minOf { it.chapterPosition },
             anchorText = firstBodyParagraph
