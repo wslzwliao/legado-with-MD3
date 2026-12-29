@@ -1282,7 +1282,7 @@ class ReaderPaginatorTest {
         val page = ReaderPaginator.paginateBlocks(listOf(block), config).single()
         val image = page.elements.filterIsInstance<ReaderElement.Image>().single()
         assertEquals(0, image.semanticLength)
-        assertEquals("甲乙\n", page.text)
+        assertEquals("甲乙", page.text)
         assertTrue(image.bounds.height >= 30f)
     }
 
