@@ -61,4 +61,35 @@ class ReaderChapterSourceParserTest {
         assertEquals("甲&乙\uFFFC\n后\n", source.semanticContent)
         assertEquals(source.characterCount, source.semanticContent.length)
     }
+    @Test
+    fun generatedIllustrationsAreInsertedAtAnchorsWithoutChangingSemanticText() {
+        val source = ReaderChapterSourceParser.parse(
+            chapterIndex = 7,
+            title = "",
+            paragraphs = listOf("甲乙丙"),
+            includeTitle = false,
+            adaptSpecialStyle = false,
+            generatedImages = listOf(
+                ReaderChapterGeneratedImage(
+                    id = "generated-1",
+                    source = "content://com.example.shengtu.generatedImages/images/generated-1.png",
+                    widthPx = 800f,
+                    heightPx = 600f,
+                    chapterPosition = 1,
+                ),
+            ),
+        )
+        val paragraph = source.blocks.single() as ReaderChapterSourceBlock.Paragraph
+        assertEquals("甲乙丙\n", source.semanticContent)
+        assertEquals(4, source.characterCount)
+        assertEquals(listOf("甲", "generated-1", "乙丙"), paragraph.items.map {
+            when (it) {
+                is ReaderChapterInlineSource.Text -> it.value
+                is ReaderChapterInlineSource.GeneratedImage -> it.id
+                else -> "unexpected"
+            }
+        })
+        assertEquals(1, (paragraph.items[1] as ReaderChapterInlineSource.GeneratedImage).chapterPosition)
+    }
+
 }

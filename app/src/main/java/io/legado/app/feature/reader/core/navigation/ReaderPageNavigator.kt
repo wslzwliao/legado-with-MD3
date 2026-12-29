@@ -136,6 +136,13 @@ object ReaderPageNavigator {
     fun locateOrNull(pages: List<ReaderPage>, chapterIndex: Int, chapterPosition: Int): Int? {
         val chapterPages = pages.withIndex().filter { it.value.id.chapterIndex == chapterIndex }
         if (chapterPages.isEmpty()) return null
+        // A visual-only image page and the following text page may share the same UTF-16 anchor.
+        // Prefer the image page for an exact anchor hit instead of letting lastOrNull skip it.
+        chapterPages.firstOrNull { (_, page) ->
+            page.elements.any { it is ReaderElement.Image && it.semanticLength == 0 &&
+                it.chapterPosition == chapterPosition } &&
+                page.elements.none { elementRange(it) != null }
+        }?.let { return it.index }
         return chapterPages.lastOrNull { pageStart(it.value) <= chapterPosition }?.index
             ?: chapterPages.first().index
     }
@@ -170,7 +177,11 @@ object ReaderPageNavigator {
             if (range.first < start) start = range.first
             if (range.last > endInclusive) endInclusive = range.last
         }
-        if (endInclusive == Int.MIN_VALUE) return false
+        if (endInclusive == Int.MIN_VALUE) {
+            return page.elements.asSequence()
+                .filterIsInstance<ReaderElement.Image>()
+                .any { it.semanticLength == 0 && it.chapterPosition == chapterPosition }
+        }
         return chapterPosition in start..endInclusive
     }
 
@@ -225,7 +236,17 @@ object ReaderPageNavigator {
                 if (range.last + 1 > contentEnd) contentEnd = range.last + 1
             }
         }
-        if (!hasPosition && page.elements.none { it is ReaderElement.Text && it.emphasized }) return null
+        val hasSemanticPosition = hasPosition
+        val visualAnchor = if (!hasPosition) page.elements.asSequence()
+            .filterIsInstance<ReaderElement.Image>()
+            .filter { it.semanticLength == 0 }
+            .minOfOrNull { it.chapterPosition } else null
+        if (!hasPosition && visualAnchor == null && page.elements.none { it is ReaderElement.Text && it.emphasized }) return null
+        if (!hasPosition && visualAnchor != null) {
+            hasPosition = true
+            start = visualAnchor
+            contentEnd = visualAnchor
+        }
         var nextPageStart: Int? = null
         pages.getOrNull(pageIndex + 1)
             ?.takeIf { it.id.chapterIndex == page.id.chapterIndex }
@@ -256,7 +277,9 @@ object ReaderPageNavigator {
             chapterIndex = page.id.chapterIndex,
             chapterTitle = page.chapterTitle,
             startPosition = start,
-            endPosition = nextPageStart ?: contentEnd.coerceAtLeast(start + 1),
+            endPosition = nextPageStart ?: if (!hasSemanticPosition && visualAnchor != null) {
+                visualAnchor
+            } else contentEnd.coerceAtLeast(start + 1),
             text = bodyText ?: page.text,
             contentStartPosition = firstBodyParagraph?.minOf { it.chapterPosition },
             anchorText = firstBodyParagraph
@@ -279,13 +302,18 @@ object ReaderPageNavigator {
             val range = elementRange(element) ?: continue
             if (range.first < start) start = range.first
         }
-        return if (start == Int.MAX_VALUE) 0 else start
+        if (start != Int.MAX_VALUE) return start
+        return page.elements.asSequence()
+            .filterIsInstance<ReaderElement.Image>()
+            .filter { it.semanticLength == 0 }
+            .minOfOrNull { it.chapterPosition } ?: 0
     }
 
     private fun elementRange(element: ReaderElement): IntRange? = when (element) {
         is ReaderElement.Text -> if (element.emphasized) null else element.chapterPosition until
             (element.chapterPosition + element.value.length.coerceAtLeast(1))
-        is ReaderElement.Image -> element.chapterPosition..element.chapterPosition
+        is ReaderElement.Image -> if (element.semanticLength == 0) null else
+            element.chapterPosition until element.chapterPosition + element.semanticLength.coerceAtLeast(1)
         is ReaderElement.Spacer -> element.chapterPosition until element.chapterPosition + element.semanticLength
         else -> null
     }

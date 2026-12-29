@@ -18,6 +18,7 @@ import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.domain.gateway.ReadSettingsGateway
 import io.legado.app.feature.reader.core.navigation.ReaderChapterPaginationSnapshot
 import io.legado.app.feature.reader.core.source.ReaderChapterSourceParser
+import io.legado.app.feature.reader.core.source.ReaderChapterGeneratedImage
 import io.legado.app.feature.reader.core.semantic.ReaderSemanticLocation
 import io.legado.app.feature.reader.legacy.LegacyReaderChapterPaginationResult
 import io.legado.app.feature.reader.legacy.LegacyReaderChapterPaginator
@@ -1537,6 +1538,35 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         }
     }
 
+    /** Rebuild a loaded chapter after the companion app registers or removes an illustration. */
+    fun onGeneratedImagesChanged(bookUrl: String, chapterIndex: Int) {
+        launch {
+            if (book?.bookUrl != bookUrl || chapterIndex !in readerChapterWindowRange) return@launch
+            readerPaginationSnapshots = readerPaginationSnapshots - chapterIndex
+            publishSnapshot()
+            loadContent(
+                index = chapterIndex,
+                upContent = true,
+                resetPageOffset = false,
+                preserveReadAloudPosition = true,
+            )
+        }
+    }
+
+    /** Ask the active reader session to prepare a chapter layout for companion pre-generation. */
+    fun requestChapterPagination(bookUrl: String, chapterIndex: Int) {
+        launch {
+            if (book?.bookUrl != bookUrl || chapterIndex !in readerChapterWindowRange) return@launch
+            if (readerPagination(chapterIndex) != null) return@launch
+            loadContent(
+                index = chapterIndex,
+                upContent = false,
+                resetPageOffset = false,
+                preserveReadAloudPosition = true,
+            )
+        }
+    }
+
     fun relayoutContent() {
         loadContent(
             resetPageOffset = false,
@@ -1947,6 +1977,17 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
             emptyMap()
         }
         val castRenderHash = CastRenderOptions.signatureFor(book.bookUrl, chapter.index)
+        val generatedImages = runCatching {
+            GeneratedImageController.query(appCtx, book.bookUrl, chapter.index).data.orEmpty().map { image ->
+                ReaderChapterGeneratedImage(
+                    id = image.id,
+                    source = image.imageUri,
+                    widthPx = image.width.toFloat(),
+                    heightPx = image.height.toFloat(),
+                    chapterPosition = image.chapterPosition,
+                )
+            }
+        }.getOrDefault(emptyList())
         val readerSource = ReaderPerfTrace.section("content.source-parse") {
             ReaderChapterSourceParser.parse(
                 chapterIndex = chapter.index,
@@ -1958,6 +1999,7 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
                 htmlSemanticTextResolver = AndroidReaderHtmlSemanticTextResolver,
                 castLabels = castLabels,
                 bgmScenes = bgmScenes,
+                generatedImages = generatedImages,
             )
         }
         val readerChapterInput = ReaderChapterInput(

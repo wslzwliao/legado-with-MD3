@@ -237,6 +237,24 @@ object ImageProvider {
         src: String,
         bookSource: BookSource?
     ): Size? {
+        // 伴生应用生成图片通过可授权的 content:// URI 提供，不属于书籍资源缓存。
+        if (src.startsWith("file://", ignoreCase = true)) {
+            val file = File(android.net.Uri.parse(src).path ?: return null)
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.path, options)
+            return if (options.outWidth > 0 && options.outHeight > 0) Size(options.outWidth, options.outHeight) else null
+        }
+        if (src.startsWith("content://", ignoreCase = true)) {
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            runCatching {
+                appCtx.contentResolver.openInputStream(android.net.Uri.parse(src))?.use {
+                    BitmapFactory.decodeStream(it, null, options)
+                }
+            }
+            return if (options.outWidth > 0 && options.outHeight > 0) {
+                Size(options.outWidth, options.outHeight)
+            } else null
+        }
         // 段评气泡是现算的位图，没有磁盘文件，不能走下载/解码路径
         if (ParagraphBubbleRenderer.isBubbleSrc(src)) {
             return ParagraphBubbleRenderer.getSize(src)
@@ -266,6 +284,12 @@ object ImageProvider {
         book: Book, src: String, bookSource: BookSource?, width: Int, height: Int? = null,
         theme: ChapterCacheTheme? = ChapterCacheTheme.forImage(bookSource, src),
     ): Bitmap {
+        if (src.startsWith("content://", ignoreCase = true)) {
+            return decodeContentUri(src, width, height)
+        }
+        if (src.startsWith("file://", ignoreCase = true)) {
+            return decodeFileUri(src, width, height)
+        }
         if (theme == null) return getImage(book, src, width, height)
         return BookHelp.readThemedImage(book, src, bookSource, theme) { file ->
             decodeCachedImage(file, width, height, "${file.absolutePath}|theme=${theme.fingerprint}")
@@ -292,11 +316,78 @@ object ImageProvider {
             put(bubbleKey, bubbleBitmap)
             return bubbleBitmap
         }
+        if (src.startsWith("content://", ignoreCase = true)) {
+            return decodeContentUri(src, width, height)
+        }
+        if (src.startsWith("file://", ignoreCase = true)) {
+            return decodeFileUri(src, width, height)
+        }
         val vFile = BookHelp.getImage(book, src)
         if (!vFile.exists()) return errorBitmap
         //epub文件提供图片链接是相对链接，同时阅读多个epub文件，缓存命中错误
         //bitmapLruCache的key同一改成缓存文件的路径
         return decodeCachedImage(vFile, width, height, vFile.absolutePath)
+    }
+
+    /** Decode a private reader-owned generated image file. */
+    private fun decodeFileUri(src: String, width: Int, height: Int?): Bitmap {
+        val key = "file:$src|${width}x${height ?: 0}"
+        getNotRecycled(key)?.let { return it }
+        return runCatching {
+            val file = File(android.net.Uri.parse(src).path ?: error("Invalid generated image file URI"))
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.path, bounds)
+            check(bounds.outWidth > 0 && bounds.outHeight > 0) { "Unable to read generated image file" }
+            val sampleSize = if (width <= 0) 1 else {
+                var sample = 1
+                val targetWidth = width.coerceAtLeast(1)
+                val targetHeight = (height ?: width).coerceAtLeast(1)
+                while (bounds.outWidth / (sample * 2) >= targetWidth &&
+                    bounds.outHeight / (sample * 2) >= targetHeight
+                ) sample *= 2
+                sample
+            }
+            val bitmap = BitmapFactory.decodeFile(
+                file.path,
+                BitmapFactory.Options().apply { inSampleSize = sampleSize },
+            ) ?: error("Unable to decode generated image file")
+            put(key, bitmap)
+            bitmap
+        }.getOrElse {
+            put(key, errorBitmap)
+            errorBitmap
+        }
+    }
+
+    /** Decode a grantable companion-app URI without routing it through BookHelp's book cache. */
+    private fun decodeContentUri(src: String, width: Int, height: Int?): Bitmap {
+        val key = "content:$src|${width}x${height ?: 0}"
+        getNotRecycled(key)?.let { return it }
+        return runCatching {
+            val uri = android.net.Uri.parse(src)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            appCtx.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, bounds)
+            } ?: error("Unable to open generated image URI")
+            val sampleSize = if (width <= 0) 1 else {
+                var sample = 1
+                val targetWidth = width.coerceAtLeast(1)
+                val targetHeight = (height ?: width).coerceAtLeast(1)
+                while (bounds.outWidth / (sample * 2) >= targetWidth &&
+                    bounds.outHeight / (sample * 2) >= targetHeight
+                ) sample *= 2
+                sample
+            }
+            val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            val bitmap = appCtx.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, options)
+            } ?: error("Unable to decode generated image URI")
+            put(key, bitmap)
+            bitmap
+        }.getOrElse {
+            put(key, errorBitmap)
+            errorBitmap
+        }
     }
 
     private fun decodeCachedImage(vFile: File, width: Int, height: Int?, key: String): Bitmap {

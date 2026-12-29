@@ -291,3 +291,83 @@ Method = query
 URL = content://providerHost/book/cover/query?path=xxxx
 Method = query
 ```
+#### Shengtu 生成插图接口（API v1）
+
+以下接口通过 `ContentProvider` 调用。所有查询结果仍使用单列 `result` 返回 JSON，结构为
+`{ "isSuccess": true, "data": ..., "errorMsg": "" }`。
+
+**查询接口能力**
+
+```
+content://providerHost/api/info
+Method = query
+```
+
+返回 `apiVersion` 和 `features`，当前版本为 1。当前能力包括 `generated-image-registry`、`inline-generated-images` 和 `semantic-chapter-content`。
+
+**注册或更新生成图片**
+
+创建 `Key="json"` 的 `ContentValues`，内容为：
+
+```json
+{
+  "id": "image_001",
+  "bookUrl": "book_url",
+  "chapterIndex": 12,
+  "chapterPosition": 1532,
+  "imageUri": "content://companion.images/image_001",
+  "width": 1024,
+  "height": 768,
+  "promptVersion": 1
+}
+```
+
+```
+content://providerHost/generatedImage/insert
+Method = insert
+```
+
+`chapterPosition` 是 `format=semantic` 返回的标准正文 UTF-16 字符偏移，不是页码。`imageUri` 必须是伴生应用提供、可授权读取的 `content://` URI。宿主注册时会将图片复制到自己的私有持久化目录，后续绘制不依赖伴生应用持续运行或保留 URI 授权。相同 `id` 在同一本书同一章节内重复注册会更新记录；不能将已有 ID 改绑到其他书籍或章节。
+
+**查询生成图片**
+
+```
+content://providerHost/generatedImages/query?bookUrl=xxx
+content://providerHost/generatedImages/query?bookUrl=xxx&chapterIndex=12
+Method = query
+```
+
+**删除生成图片**
+
+```
+content://providerHost/generatedImage/delete?id=image_001
+Method = delete
+```
+
+当前 v1 已支持图片元数据注册、查询、删除，以及按语义锚点将图片插入正文并参与实际分页和绘制。图片字节由伴生应用的授权 `content://` URI 提供。按页数/章节的异步预分页任务接口仍在实现中。
+
+
+**获取用于生成图片锚点的标准正文**
+
+```
+content://providerHost/book/content/query?url=xxx&index=12&format=semantic
+Method = query
+```
+
+当 `format=semantic` 时，`data.semanticContent` 返回阅读器实际使用的标准正文字符串，`data.characterCount` 和段落范围也采用同一套 UTF-16 坐标。shengtu 应先读取该字段，再计算和提交 `chapterPosition`；不要直接用原始 HTML/书源文本的字符串偏移代替。
+
+
+**查询/请求章节真实分页**
+
+```
+content://providerHost/book/pagination/query?url=xxx&index=12
+content://providerHost/book/pagination/query?url=xxx&index=12&request=true
+Method = query
+```
+
+- `status=ready`：返回 `pageStarts`、`contentEnd` 和 `generation`。
+- `status=pending`：章节在当前阅读会话的预取范围内，宿主正在准备分页；稍后重复查询。
+- `status=unavailable`：书籍不是当前打开的书，或章节不在当前阅读会话的预取范围内。
+- `request=true`：请求宿主准备该章节，不会改变当前阅读位置。
+
+`pageStarts` 是真实分页的每页 UTF-16 原文起始位置。预生成按页数时，先查询它，再用 `semanticContent` 切出目标页覆盖的原文范围。图片插入会改变分页，因此注册图片后应重新查询分页快照。

@@ -50,6 +50,15 @@ sealed interface ReaderChapterInlineSource {
         val action: String? = null,
         val presentation: ReaderLocalImagePresentation? = null,
     ) : ReaderChapterInlineSource
+
+    /** Generated illustration: occupies layout space but never enters semanticContent. */
+    data class GeneratedImage(
+        val id: String,
+        val source: String,
+        val widthPx: Float,
+        val heightPx: Float,
+        override val chapterPosition: Int,
+    ) : ReaderChapterInlineSource
     data class BlankLine(override val chapterPosition: Int) : ReaderChapterInlineSource
 
     /**
@@ -118,6 +127,15 @@ data class ReaderChapterSource(
 
 data class ReaderSourceParagraph(val ordinal: Int, val start: Int, val endExclusive: Int)
 
+data class ReaderChapterGeneratedImage(
+    val id: String,
+    val source: String,
+    val widthPx: Float,
+    val heightPx: Float,
+    /** UTF-16 offset in ReaderChapterSource.semanticContent. */
+    val chapterPosition: Int,
+)
+
 fun interface ReaderHtmlSemanticTextResolver {
     fun resolve(html: String): String
 }
@@ -146,6 +164,7 @@ object ReaderChapterSourceParser {
          */
         bgmScenes: Map<Int, Pair<String, String>> = emptyMap(),
         localPresentation: ReaderLocalPresentation? = null,
+        generatedImages: List<ReaderChapterGeneratedImage> = emptyList(),
     ): ReaderChapterSource {
         val appearance = localPresentation?.bind(if (paragraphs.isEmpty()) "" else paragraphs.joinToString("\n", postfix = "\n"))
         val projection = appearance?.let { TextProjection(it.content.length) }
@@ -156,6 +175,8 @@ object ReaderChapterSourceParser {
         val sourceParagraphs = mutableListOf<ReaderSourceParagraph>()
         var position = 0
         var ordinal = -1
+        val pendingGeneratedImages = generatedImages.sortedBy { it.chapterPosition }.iterator()
+        var nextGeneratedImage = if (pendingGeneratedImages.hasNext()) pendingGeneratedImages.next() else null
         // 多角色分配锚点跟踪器：与测量侧 CastQuoteTracker 同规则，保证 ordinal 一致
         val castTracker = CastMarkers.CastQuoteTracker()
         if (includeTitle && title.isNotBlank()) {
@@ -199,6 +220,40 @@ object ReaderChapterSourceParser {
             val paragraphPosition = position
             var cursor = 0
             // 多角色分配：在 Text 片段内把标记插到对应开引号后，并推进全局引号计数
+            fun appendGeneratedAtCurrentPosition() {
+                while (nextGeneratedImage != null && nextGeneratedImage!!.chapterPosition <= position) {
+                    val image = nextGeneratedImage!!
+                    inlineItems += ReaderChapterInlineSource.GeneratedImage(
+                        id = image.id,
+                        source = image.source,
+                        widthPx = image.widthPx,
+                        heightPx = image.heightPx,
+                        chapterPosition = nextGeneratedImage!!.chapterPosition,
+                    )
+                    nextGeneratedImage = if (pendingGeneratedImages.hasNext()) pendingGeneratedImages.next() else null
+                }
+            }
+            fun appendSemanticText(value: String) {
+                var offset = 0
+                while (offset < value.length) {
+                    appendGeneratedAtCurrentPosition()
+                    val next = nextGeneratedImage?.chapterPosition
+                    val count = if (next != null && next > position && next < position + (value.length - offset)) {
+                        next - position
+                    } else {
+                        value.length - offset
+                    }
+                    val chunk = value.substring(offset, offset + count)
+                    if (chunk.isNotEmpty()) {
+                        inlineItems += ReaderChapterInlineSource.Text(chunk, position)
+                        semanticContent.append(chunk)
+                        position += chunk.length
+                        offset += chunk.length
+                    }
+                    if (count == 0) break
+                }
+                appendGeneratedAtCurrentPosition()
+            }
             fun injectCast(text: String, start: Int): String {
                 val labels = castLabels ?: return text
                 return CastMarkers.injectParagraph(text, castTracker, labels,
@@ -208,13 +263,12 @@ object ReaderChapterSourceParser {
                     })
             }
             imagePattern.findAll(rawParagraph).forEach { match ->
+                appendGeneratedAtCurrentPosition()
                 if (cursor < match.range.first) {
                     val text = rawParagraph.substring(cursor, match.range.first)
                     if (text.isNotEmpty()) {
                         val castText = injectCast(text, cursor)
-                        inlineItems += ReaderChapterInlineSource.Text(castText, position)
-                        semanticContent.append(castText)
-                        position += castText.length
+                        appendSemanticText(castText)
                     }
                 }
                 if (projection != null) edits += TextProjection.Edit(inputPosition + match.range.first,
@@ -228,11 +282,10 @@ object ReaderChapterSourceParser {
                 val text = rawParagraph.substring(cursor)
                 if (text.isNotEmpty()) {
                     val castText = injectCast(text, cursor)
-                    inlineItems += ReaderChapterInlineSource.Text(castText, position)
-                    semanticContent.append(castText)
-                    position += castText.length
+                    appendSemanticText(castText)
                 }
             }
+            appendGeneratedAtCurrentPosition()
             if (inlineItems.isNotEmpty()) addBgmScene()
             if (inlineItems.isNotEmpty()) {
                 result += ReaderChapterSourceBlock.Paragraph(inlineItems, paragraphPosition)
@@ -241,6 +294,23 @@ object ReaderChapterSourceParser {
             position += 1 // Paragraph separator uses the same chapter-position unit as legacy layout.
             recordParagraph()
             inputPosition += rawParagraph.length + 1
+        }
+        // Permit an illustration anchored exactly at EOF; it remains a visual-only block.
+        while (nextGeneratedImage != null && nextGeneratedImage!!.chapterPosition == position) {
+            val image = nextGeneratedImage!!
+            result += ReaderChapterSourceBlock.Paragraph(
+                listOf(
+                    ReaderChapterInlineSource.GeneratedImage(
+                        id = image.id,
+                        source = image.source,
+                        widthPx = image.widthPx,
+                        heightPx = image.heightPx,
+                        chapterPosition = image.chapterPosition,
+                    ),
+                ),
+                image.chapterPosition,
+            )
+            nextGeneratedImage = if (pendingGeneratedImages.hasNext()) pendingGeneratedImages.next() else null
         }
         val source = ReaderChapterSource(chapterIndex, title, result, position, semanticContent.toString(), sourceParagraphs)
         if (projection == null) return source

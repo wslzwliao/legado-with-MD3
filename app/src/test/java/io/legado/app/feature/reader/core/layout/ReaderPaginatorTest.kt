@@ -1258,4 +1258,32 @@ class ReaderPaginatorTest {
         assertEquals(emptyList<Any>(), session.finish())
         assertEquals(emptyList<Int>(), emitted)
     }
+    @Test
+    fun generatedInlineImageOccupiesLayoutButAddsNoSemanticPlaceholder() {
+        val block = ReaderMeasuredBlock.InlineParagraph(
+            items = listOf(
+                ReaderMeasuredInlineItem.Text("甲", 10f, style, 0),
+                ReaderMeasuredInlineItem.Image(
+                    source = "content://com.example.shengtu.generatedImages/images/one.png",
+                    widthPx = 20f,
+                    heightPx = 30f,
+                    chapterPosition = 1,
+                    useMeasuredBounds = true,
+                    semanticLength = 0,
+                ),
+                ReaderMeasuredInlineItem.Text("乙", 10f, style, 1),
+            ),
+            indentCharacters = 0,
+            alignment = ReaderTextAlignment.START,
+            lineHeightPx = 20f,
+            baselineOffsetPx = 15f,
+            baseTextSizePx = 10f,
+        )
+        val page = ReaderPaginator.paginateBlocks(listOf(block), config).single()
+        val image = page.elements.filterIsInstance<ReaderElement.Image>().single()
+        assertEquals(0, image.semanticLength)
+        assertEquals("甲乙", page.text)
+        assertTrue(image.bounds.height >= 30f)
+    }
+
 }

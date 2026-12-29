@@ -9,7 +9,12 @@ import org.jsoup.nodes.TextNode
 
 /** Opt-in Web API representation; coordinates belong to the Android reader's UTF-16 body. */
 @Keep
-data class ReaderWebChapter(val title: String, val characterCount: Int, val paragraphs: List<ReaderWebParagraph>) {
+data class ReaderWebChapter(
+    val title: String,
+    val characterCount: Int,
+    val paragraphs: List<ReaderWebParagraph>,
+    val semanticContent: String = "",
+) {
     companion object {
         fun fromSource(source: ReaderChapterSource): ReaderWebChapter {
             val contentBlocks = source.blocks.filterNot {
@@ -37,7 +42,7 @@ data class ReaderWebChapter(val title: String, val characterCount: Int, val para
                 }
                 ReaderWebParagraph(html, paragraph.start, paragraph.endExclusive)
             }.filter { it.endExclusive > it.start }
-            return ReaderWebChapter(source.title, source.characterCount, paragraphs)
+            return ReaderWebChapter(source.title, source.characterCount, paragraphs, source.semanticContent)
         }
     }
 }

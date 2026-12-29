@@ -56,7 +56,8 @@ internal object ReaderSemanticContract {
     private fun inlineLength(item: ReaderChapterInlineSource): Int = when (item) {
         is ReaderChapterInlineSource.Text -> item.value.length
         is ReaderChapterInlineSource.Image, is ReaderChapterInlineSource.BlankLine -> 1
-        is ReaderChapterInlineSource.BgmScene -> 0
+        // Generated illustrations are visual-only and do not occupy semantic text.
+        is ReaderChapterInlineSource.GeneratedImage, is ReaderChapterInlineSource.BgmScene -> 0
     }
 
     /** [origin] is the chapter offset of an independently projected HTML fragment. */
@@ -71,7 +72,7 @@ internal object ReaderSemanticContract {
                 is ReaderChapterInlineSource.Text -> item.value
                 is ReaderChapterInlineSource.Image -> IMAGE_CHAR.toString()
                 is ReaderChapterInlineSource.BlankLine -> PARAGRAPH_BREAK.toString()
-                is ReaderChapterInlineSource.BgmScene -> ""
+                is ReaderChapterInlineSource.GeneratedImage, is ReaderChapterInlineSource.BgmScene -> ""
             }
             if (expected.isNotEmpty() && !ReaderSemanticLocation.matchesAt(text, pos, expected)) {
                 add(Violation(item.chapterPosition, "Inline differs from semantic content"))

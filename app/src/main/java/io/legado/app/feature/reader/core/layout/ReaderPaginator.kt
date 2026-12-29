@@ -211,6 +211,8 @@ sealed interface ReaderMeasuredInlineItem {
         val action: String? = null,
         val link: String? = null,
         val useMeasuredBounds: Boolean = false,
+        /** 0 for generated illustrations: visual layout only, no semantic placeholder. */
+        val semanticLength: Int = 1,
     ) : ReaderMeasuredInlineItem
 
     /**
@@ -911,6 +913,7 @@ internal class ReaderPaginationSession(
                                 else actualLineHeight,
                             ),
                             useMeasuredBounds = item.useMeasuredBounds,
+                            semanticLength = item.semanticLength,
                         )
                     }
 
@@ -959,6 +962,7 @@ internal class ReaderPaginationSession(
                         is ReaderMeasuredInlineItem.RoleCast -> item.raw
                         // 配乐胶囊零字符：正文语义坐标与不开时逐字节一致
                         is ReaderMeasuredInlineItem.BgmScene -> ""
+                        is ReaderMeasuredInlineItem.Image -> if (item.semanticLength == 0) "" else "\uFFFC"
                         else -> "\uFFFC"
                     },
                 )
